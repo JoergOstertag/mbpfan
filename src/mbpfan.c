@@ -250,17 +250,20 @@ t_sensors *retrieve_sensors()
 		}
 
 		strncpy(labelDescription1, "???",80);
-		if (label[1] == 'A' ){ strncpy(labelDescription1, "Ambient", 80); }
+		if (label[1] == 'A' ){ strncpy(labelDescription1, "Ambient Air", 80); }
 		if (label[1] == 'B' ){ strncpy(labelDescription1, "Battery", 80); }
 		if (label[1] == 'C' ){ strncpy(labelDescription1, "CPU", 80); }
 		if (label[1] == 'G' ){ strncpy(labelDescription1, "GPU", 80); }
 		if (label[1] == 'H' ){ strncpy(labelDescription1, "HDD", 80); }
+		if (label[1] == 'h' ){ strncpy(labelDescription1, "Heatpipe", 80); }
 		if (label[1] == 'p' ){ strncpy(labelDescription1, "Power Supply", 80); }
 		if (label[1] == 'P' ){ strncpy(labelDescription1, "PCH", 80); }
 		if (label[1] == 'L' ){ strncpy(labelDescription1, "LCD", 80); }
 		if (label[1] == 'M' ){ strncpy(labelDescription1, "Memory", 80); }
+		if (label[1] == 'N' ){ strncpy(labelDescription1, "North Bridge", 80); }
 		if (label[1] == 'm' ){ strncpy(labelDescription1, "Misc", 80); }
 		if (label[1] == 'O' ){ strncpy(labelDescription1, "Optical", 80); }
+		if (label[1] == 'W' ){ strncpy(labelDescription1, "Wireless (Airport)", 80); }
 
 		strncpy(labelDescription2, "???",80);
 		if (label[3] == 'H' ){ strncpy(labelDescription2, "heatsink", 80); }
