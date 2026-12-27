@@ -1,6 +1,8 @@
 #ifndef _GLOBAL_H_
 #define _GLOBAL_H_
 
+#include <stdbool.h>
+
 #define PROGRAM_NAME "mbpfan"
 #define PROGRAM_VERSION "2.2.0"
 #define PROGRAM_PID "/var/run/mbpfan.pid"
@@ -11,8 +13,11 @@ extern int verbose;
 struct s_sensors {
     FILE* file;
     char* path;
-    unsigned int temperature;
+    char* label;
+    char* labelDescription;
+	unsigned int temperature;
     struct s_sensors *next;
+    bool ignore;
 };
 
 struct s_fans {

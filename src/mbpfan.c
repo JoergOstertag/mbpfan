@@ -130,69 +130,157 @@ bool is_modern_sensors_path()
 
 t_sensors *retrieve_sensors()
 {
-    t_sensors *sensors_head = NULL;
-    t_sensors *s = NULL;
+	t_sensors *sensors_head = NULL;
+	t_sensors *s = NULL;
 
-    char *path = NULL;
-    char *path_begin = NULL;
+	char *path = NULL;
+	char *path_begin = NULL;
 
-    const char *path_end = "_input";
-    int sensors_found = 0;
+	const char *path_end = "_input";
+	int sensors_found = 0;
 
-    if (!is_modern_sensors_path()) {
-        if(verbose) {
-            mbp_log(LOG_INFO, "Using legacy path for kernel < 3.15.0");
-        }
-
-        path_begin = strdup("/sys/devices/platform/coretemp.0/temp");
-
-    } else {
-
-        if(verbose) {
-            mbp_log(LOG_INFO, "Using new sensor path for kernel >= 3.15.0 or some CentOS versions with kernel 3.10.0 ");
-        }
-
-	// loop over up to 6 processors
-	int processor;
-	for (processor = 0; processor < NUM_PROCESSORS; processor++) {
-
-	    if (path_begin != NULL) {
-	        free(path_begin);
-	    }
-	    path_begin = smprintf("/sys/devices/platform/coretemp.%d/hwmon/hwmon", processor);
-
-	    int counter;
-	    for (counter = 0; counter < NUM_HWMONS; counter++) {
-
-                char *hwmon_path = smprintf("%s%d", path_begin, counter);
-
-		int res = access(hwmon_path, R_OK);
-		if (res == 0) {
-
-		    free(path_begin);
-		    path_begin = smprintf("%s/temp", hwmon_path);
-
-		    if(verbose) {
-                        mbp_log(LOG_INFO, "Found hwmon path at %s", path_begin);
-		    }
-
-                    free(hwmon_path);
-		    break;
+	if (!is_modern_sensors_path()) {
+		if (verbose) {
+			mbp_log(LOG_INFO, "Using legacy path for kernel < 3.15.0");
 		}
 
-                free(hwmon_path);
-	    }
+		path_begin = strdup("/sys/devices/platform/coretemp.0/temp");
 
-	    int core = 0;
-	    for(core = 0; core<NUM_TEMP_INPUTS; core++) {
-		path = smprintf("%s%d%s", path_begin, core, path_end);
+	} else {
 
-		FILE *file = fopen(path, "r");
+		if (verbose) {
+			mbp_log(LOG_INFO,
+					"Using new sensor path for kernel >= 3.15.0 or some CentOS versions with kernel 3.10.0 ");
+		}
 
-		if(file != NULL) {
+		// loop over up to 6 processors
+		int processor;
+		for (processor = 0; processor < NUM_PROCESSORS; processor++) {
+
+			if (path_begin != NULL) {
+				free(path_begin);
+			}
+			path_begin = smprintf(
+					"/sys/devices/platform/coretemp.%d/hwmon/hwmon", processor);
+
+			int counter;
+			for (counter = 0; counter < NUM_HWMONS; counter++) {
+
+				char *hwmon_path = smprintf("%s%d", path_begin, counter);
+
+				int res = access(hwmon_path, R_OK);
+				if (res == 0) {
+
+					free(path_begin);
+					path_begin = smprintf("%s/temp", hwmon_path);
+
+					if (verbose) {
+						mbp_log(LOG_INFO, "Found hwmon path at %s", path_begin);
+					}
+
+					free(hwmon_path);
+					break;
+				}
+
+				free(hwmon_path);
+			}
+
+			int core = 0;
+			for (core = 0; core < NUM_TEMP_INPUTS; core++) {
+				path = smprintf("%s%d%s", path_begin, core, path_end);
+
+				FILE *file = fopen(path, "r");
+
+				if (file != NULL) {
+					s = (t_sensors*) malloc(sizeof(t_sensors));
+					s->path = strdup(path);
+					fscanf(file, "%d", &s->temperature);
+
+					s->label = smprintf( "coretemp-%d-%d", processor,core);
+					s->labelDescription = smprintf( "coretemp Processor %d, Core %d", processor,core);
+
+					if (sensors_head == NULL) {
+						sensors_head = s;
+						sensors_head->next = NULL;
+
+					} else {
+						t_sensors *tmp = sensors_head;
+
+						while (tmp->next != NULL) {
+							tmp = tmp->next;
+						}
+
+						tmp->next = s;
+						tmp->next->next = NULL;
+					}
+
+					s->file = file;
+					sensors_found++;
+					if (verbose) {
+						read_sensor(s);
+						mbp_log(LOG_INFO, "Found Sensor at %s, Temperature %.2f °C",
+								path, (s->temperature/1000.0));
+					}
+
+				}
+
+				free(path);
+				path = NULL;
+			}
+
+		}
+
+	    // iMac Sensors
+	    // /sys/devices/platform/applesmc.768/
+	    int sensorNo = 0;
+	    char label[80];
+	    char labelDescription1[80] ="";
+	    char labelDescription2[80] ="";
+	    for(sensorNo = 0; sensorNo<NUM_TEMP_INPUTS; sensorNo++) {
+	      path = smprintf("%s/temp%d_label", APPLESMC_PATH, sensorNo);
+	      FILE *file = fopen(path, "r");
+	      free(path);
+	      if(NULL == file) {
+		continue;
+	      } else {
+		fscanf(file, "%s", label);
+		fclose(file);
+		if (label[1] != 'G' ){ // GPU Only
+		  //		  continue;
+		}
+
+		strncpy(labelDescription1, "???",80);
+		if (label[1] == 'A' ){ strncpy(labelDescription1, "Ambient", 80); }
+		if (label[1] == 'B' ){ strncpy(labelDescription1, "Battery", 80); }
+		if (label[1] == 'C' ){ strncpy(labelDescription1, "CPU", 80); }
+		if (label[1] == 'G' ){ strncpy(labelDescription1, "GPU", 80); }
+		if (label[1] == 'H' ){ strncpy(labelDescription1, "HDD", 80); }
+		if (label[1] == 'p' ){ strncpy(labelDescription1, "Power Supply", 80); }
+		if (label[1] == 'P' ){ strncpy(labelDescription1, "PCH", 80); }
+		if (label[1] == 'L' ){ strncpy(labelDescription1, "LCD", 80); }
+		if (label[1] == 'M' ){ strncpy(labelDescription1, "Memory", 80); }
+		if (label[1] == 'm' ){ strncpy(labelDescription1, "Misc", 80); }
+		if (label[1] == 'O' ){ strncpy(labelDescription1, "Optical", 80); }
+
+		strncpy(labelDescription2, "???",80);
+		if (label[3] == 'H' ){ strncpy(labelDescription2, "heatsink", 80); }
+		if (label[3] == 'D' ){ strncpy(labelDescription2, "Die", 80); }
+		if (label[3] == 'P' ){ strncpy(labelDescription2, "Proximity", 80); }
+		if (label[3] == 'C' ){ strncpy(labelDescription2, "Core", 80); }
+
+
+
+	      }
+
+	      path = smprintf("%s/temp%d_input", APPLESMC_PATH, sensorNo);
+	      file = fopen(path, "r");
+	      if(file != NULL) {
 		    s = (t_sensors *) malloc( sizeof( t_sensors ) );
 		    s->path = strdup(path);
 		    fscanf(file, "%d", &s->temperature);
+
+		    s->label = strdup(label);
+		    s->labelDescription = smprintf("%s %s", labelDescription1,labelDescription2);
 
 		    if (sensors_head == NULL) {
 			sensors_head = s;
@@ -211,12 +299,18 @@ t_sensors *retrieve_sensors()
 
 		    s->file = file;
 		    sensors_found++;
-		}
+		    if(verbose) {
+		      read_sensor(s);
+		      mbp_log(LOG_INFO, "Found Sensor %s %s %s\t at %s, Temperature: %.2f °C", label,labelDescription1,labelDescription2, path,(s->temperature/1000.0));
+		    }
+
+	      } else {
+		mbp_log(LOG_INFO, "No Sensor %s at %s", label, path);
+	      }
 
 		free(path);
 		path = NULL;
 	    }
-	}
     }
 
     if(verbose) {
@@ -280,7 +374,7 @@ t_fans *retrieve_fans()
     const char *path_man_end = "_manual";
     const char *path_max_speed = "_max";
     const char *path_min_speed = "_min";
-    
+
     int counter = 0;
     int fans_found = 0;
 
@@ -390,17 +484,22 @@ void set_fans_auto(t_fans *fans)
     set_fans_mode(fans, 0);
 }
 
+void read_sensor(t_sensors *sensor) {
+	if (sensor->file != NULL) {
+		char buf[16];
+		int len = pread(fileno(sensor->file), buf, sizeof(buf), /*offset=*/
+		0);
+		buf[len] = '\0';
+		sensor->temperature = strtod(buf, NULL);
+	}
+}
+
 t_sensors *refresh_sensors(t_sensors *sensors)
 {
     t_sensors *tmp = sensors;
 
     while(tmp != NULL) {
-        if(tmp->file != NULL) {
-            char buf[16];
-            int len = pread(fileno(tmp->file), buf, sizeof(buf), /*offset=*/ 0);
-            buf[len] = '\0';
-            tmp->temperature = strtod(buf, NULL);
-        }
+		read_sensor(tmp);
 
         tmp = tmp->next;
     }
@@ -417,8 +516,9 @@ void set_fan_speed(t_fans* fan, int speed)
        int res = pwrite(fileno(fan->file), buf, len, /*offset=*/ 0);
        if (res == -1) {
           perror("Could not set fan speed");
+       } else {
+    	   fan->old_speed = speed;
        }
-       fan->old_speed = speed;
     }
 }
 
@@ -427,11 +527,12 @@ void set_fan_minimum_speed(t_fans* fans)
    t_fans *tmp = fans;
 
    while(tmp != NULL) {
-      set_fan_speed(tmp,tmp->fan_min_speed); 
+      set_fan_speed(tmp,tmp->fan_min_speed);
       tmp = tmp->next;
    }
 }
-unsigned short get_temp(t_sensors* sensors)
+
+unsigned short get_temp_max(t_sensors* sensors)
 {
     sensors = refresh_sensors(sensors);
     unsigned int temp = 0;
@@ -439,11 +540,36 @@ unsigned short get_temp(t_sensors* sensors)
     t_sensors* tmp = sensors;
 
     while(tmp != NULL) {
-        temp = max(temp, tmp->temperature);
-        tmp = tmp->next;
+    	if (tmp->temperature>150*1000){
+    	    mbp_log(LOG_ERR, "Ignoring Sensor %s, Temperature %.2d not plausible", tmp->label,tmp->temperature);
+    	} else {
+    		if ( temp < tmp->temperature){
+    			temp = tmp->temperature;
+    			temp = tmp->temperature;
+    		}
+    	}
+    	    	tmp = tmp->next;
     }
 
     return temp / 1000;
+}
+
+
+t_sensors* get_max_temp_sensor(t_sensors* sensors)
+{
+    sensors = refresh_sensors(sensors);
+    t_sensors* max_temp_sensor=sensors;
+
+    t_sensors* tmp = sensors;
+
+    while(tmp != NULL) {
+		if ( max_temp_sensor->temperature < tmp->temperature){
+			max_temp_sensor = tmp;
+		}
+		tmp = tmp->next;
+    }
+
+    return max_temp_sensor;
 }
 
 void retrieve_settings(const char* settings_path, t_fans* fans)
@@ -477,7 +603,7 @@ void retrieve_settings(const char* settings_path, t_fans* fans)
             }
 
         } else {
-	
+
 	    t_fans *fan = fans;
 
 	    while(fan != NULL) {
@@ -490,7 +616,7 @@ void retrieve_settings(const char* settings_path, t_fans* fans)
                    fan->fan_min_speed = result;
                 }
 		free(config_key);
-		
+
 		config_key = smprintf("max_fan%d_speed", fan->fan_id);
                 result = settings_get_int(settings, "general", config_key);
 
@@ -593,32 +719,34 @@ int get_max_mhz(void)
 
 void mbpfan()
 {
-    int old_temp, new_temp, fan_speed, steps;
-    int temp_change;
-    
+    float old_temp, new_temp;
+    int  fan_speed, steps;
+    float temp_change;
+	t_sensors *max_sensor;
+
     sensors = retrieve_sensors();
     fans = retrieve_fans();
 
     retrieve_settings(NULL, fans);
-    
+
     t_fans* fan = fans;
     while(fan != NULL) {
-	
+
         if (fan->fan_min_speed > fan->fan_max_speed) {
-            mbp_log(LOG_ERR, "Invalid fan speeds: %d %d", fan->fan_min_speed,  fan->fan_max_speed);
+            mbp_log(LOG_ERR, "Invalid fan speeds: min: %d max: %d", fan->fan_min_speed,  fan->fan_max_speed);
             exit(EXIT_FAILURE);
         }
 	fan = fan->next;
     }
 
     if (low_temp > high_temp || high_temp > max_temp) {
-        mbp_log(LOG_ERR, "Invalid temperatures: %d %d %d", low_temp, high_temp, max_temp);
+        mbp_log(LOG_ERR, "Invalid temperatures: Low: %d High: %d Max: %d", low_temp, high_temp, max_temp);
         exit(EXIT_FAILURE);
     }
 
     set_fans_man(fans);
 
-    new_temp = get_temp(sensors);
+    new_temp = get_temp_max(sensors);
     set_fan_minimum_speed(fans);
 
     fan = fans;
@@ -640,8 +768,8 @@ recalibrate:
 
     while(1) {
         old_temp = new_temp;
-        new_temp = get_temp(sensors);
-
+        new_temp = get_temp_max(sensors);
+        max_sensor=get_max_temp_sensor(sensors);
         fan = fans;
 
 	while(fan != NULL) {
@@ -668,17 +796,17 @@ recalibrate:
             }
 
             if(verbose) {
-                mbp_log(LOG_INFO, "Old Temp: %d New Temp: %d Fan: %s Speed: %d Max MHz: %d", old_temp, new_temp, fan->label, fan_speed, get_max_mhz());
+                mbp_log(LOG_INFO, "Old Temp: %.2f New Temp: %.2f (%s) Fan: %s Speed: %d Max MHz: %d", old_temp, new_temp, max_sensor->label, fan->label, fan_speed, get_max_mhz());
 	    }
 
 	    set_fan_speed(fan, fan_speed);
        	    fan = fan->next;
-	} 
+	}
 
         if(verbose) {
             mbp_log(LOG_INFO, "Sleeping for %d seconds", polling_interval);
         }
-   
+
         time_t before_sleep = time(NULL);
 
         // call nanosleep instead of sleep to avoid rt_sigprocmask and

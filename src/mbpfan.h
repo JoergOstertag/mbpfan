@@ -61,6 +61,13 @@ void retrieve_settings(const char* settings_path, t_fans *fans);
  */
 t_sensors *retrieve_sensors();
 
+
+/**
+ * Read a Single Sensor
+ */
+void read_sensor(t_sensors *sensor);
+
+
 /**
  * Given a linked list of t_sensors, refresh their detected
  * temperature
@@ -98,7 +105,13 @@ void set_fan_minimum_speed(t_fans* fans);
 /**
  *  Return maximum CPU temp in degrees
  */
-unsigned short get_temp(t_sensors* sensors);
+unsigned short get_temp_max(t_sensors* sensors);
+
+
+/**
+ * Get the sensor struct with the max temperature
+ */
+t_sensors* get_max_temp_sensor(t_sensors* sensors);
 
 /**
  * Check if user has proper access and that required
